@@ -13,13 +13,21 @@ This REST API implementation offers significantly faster performance compared to
 
 ## Quick Start
 ```bash
-# Example: Get users with filtering and pagination
-curl --location 'https://d1-rest.<YOUR-IDENTIFIER>.workers.dev/rest/users?limit=2&age=25' \
---header 'Authorization: Bearer <YOUR-SECRET-VALUE>'
+# 1. Exchange your user name and password for a JWT (valid for 1 hour)
+curl --location 'https://d1-rest.<YOUR-IDENTIFIER>.workers.dev/api/login' \
+--header 'Content-Type: application/json' \
+--data '{
+    "name": "admin",
+    "password": "your-password"
+}'
 
-# Example: Execute raw SQL query
+# 2. Example: Get users with filtering and pagination
+curl --location 'https://d1-rest.<YOUR-IDENTIFIER>.workers.dev/rest/users?limit=2&age=25' \
+--header 'Authorization: Bearer <JWT-FROM-LOGIN>'
+
+# 3. Example: Execute raw SQL query
 curl --location 'https://d1-rest.<YOUR-IDENTIFIER>.workers.dev/query' \
---header 'Authorization: Bearer <YOUR-SECRET-VALUE>' \
+--header 'Authorization: Bearer <JWT-FROM-LOGIN>' \
 --header 'Content-Type: application/json' \
 --data '{
     "query": "SELECT * FROM users WHERE age > ? LIMIT ?;",
@@ -28,9 +36,34 @@ curl --location 'https://d1-rest.<YOUR-IDENTIFIER>.workers.dev/query' \
 ```
 
 ## Authentication
-All endpoints require authentication using a Bearer token:
+`POST /api/login` is public. All `/rest/*` and `/query` endpoints require a Bearer JWT:
 ```bash
---header 'Authorization: Bearer <YOUR-SECRET-VALUE>'
+--header 'Authorization: Bearer <JWT-FROM-LOGIN>'
+```
+
+The login request body is `{"name": "<user name>", "password": "<plain password>"}`. The password is compared with the MD5 value stored in the `user` table. A successful response contains:
+
+```json
+{
+    "token": "<JWT>",
+    "tokenType": "Bearer",
+    "expiresIn": 3600
+}
+```
+
+JWTs are signed with HS256 using the existing Secrets Store secret and expire after 1 hour. The previous fixed-token behavior has been removed; clients must call `/api/login` to obtain a token.
+
+## Login Endpoint
+
+### Login
+```bash
+POST /api/login
+Content-Type: application/json
+
+{
+    "name": "admin",
+    "password": "your-password"
+}
 ```
 
 ## REST API Endpoints
@@ -184,4 +217,4 @@ The response includes:
 ## Security Notes
 - All column names and table names are sanitized to prevent SQL injection
 - Only alphanumeric characters and underscores are allowed in identifiers
-- Authentication is required for all endpoints
+- Authentication is required for all `/rest/*` and `/query` endpoints; `/api/login` is public

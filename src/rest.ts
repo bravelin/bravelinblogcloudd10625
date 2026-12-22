@@ -52,8 +52,6 @@ async function handleGet(c: Context<{ Bindings: Env }>, tableName: string, id?: 
         }
 
         // Handle search parameters (basic filtering)
-        
-
         // Add WHERE clause if there are conditions
         if (conditions.length > 0) {
             query += ` WHERE ${conditions.join(' AND ')}`;

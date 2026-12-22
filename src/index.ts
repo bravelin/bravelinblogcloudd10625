@@ -1,7 +1,8 @@
 import { Hono, Context, Next } from "hono";
 import { cors } from "hono/cors";
 import { handleRest } from './rest';
-import { handleWx } from './wx';
+import { JWT_EXPIRES_IN_SECONDS, md5Hex, signJwt, verifyJwt } from './auth';
+// import { handleWx } from './wx';
 
 export interface Env {
     DB: D1Database;
@@ -37,37 +38,89 @@ export default {
             return cors()(c, next);
         })
 
-        // Secret Store key value that we have set
-        const secret = await env.SECRET.get();
-
-        // Authentication middleware that verifies the Authorization header
-        // is sent in on each request and matches the value of our Secret key.
-        // If a match is not found we return a 401 and prevent further access.
-        const authMiddleware = async (c: Context, next: Next) => {
+        // Authentication middleware that verifies the JWT in the Authorization
+        // header. Invalid or expired tokens are rejected with a 401.
+        const authMiddleware = async (c: Context<{ Bindings: Env }>, next: Next) => {
             const authHeader = c.req.header('Authorization');
-            if (!authHeader) {
+            if (!authHeader?.startsWith('Bearer ')) {
                 return c.json({ error: 'Unauthorized' }, 401);
             }
 
-            const token = authHeader.startsWith('Bearer ')
-                ? authHeader.substring(7)
-                : authHeader;
-
-            if (token !== secret) {
+            const token = authHeader.substring(7).trim();
+            if (!token) {
                 return c.json({ error: 'Unauthorized' }, 401);
             }
 
-            return next();
+            try {
+                const secret = await c.env.SECRET.get();
+                const payload = await verifyJwt(token, secret);
+                if (!payload) {
+                    return c.json({ error: 'Unauthorized' }, 401);
+                }
+
+                return next();
+            } catch {
+                return c.json({ error: 'Unauthorized' }, 401);
+            }
         };
 
+        // Exchange a user name and password for a JWT valid for one hour.
+        app.post('/api/login', async (c) => {
+            let body: unknown;
+            try {
+                body = await c.req.json();
+            } catch {
+                return c.json({ error: 'Invalid JSON body' }, 400);
+            }
+
+            if (!body || typeof body !== 'object' || Array.isArray(body)) {
+                return c.json({ error: 'Invalid request body' }, 400);
+            }
+
+            const { name, password } = body as { name?: unknown; password?: unknown };
+            if (
+                typeof name !== 'string' || name.trim().length === 0 ||
+                typeof password !== 'string' || password.length === 0
+            ) {
+                return c.json({ error: 'Name and password are required' }, 400);
+            }
+
+            try {
+                const user = await c.env.DB.prepare(
+                    'SELECT `password` FROM `user` WHERE `name` = ? LIMIT 1',
+                )
+                    .bind(name.trim())
+                    .first<{ password?: string }>();
+
+                if (!user || typeof user.password !== 'string') {
+                    return c.json({ error: 'Invalid name or password' }, 401);
+                }
+
+                if (md5Hex(password).toLowerCase() !== user.password.trim().toLowerCase()) {
+                    return c.json({ error: 'Invalid name or password' }, 401);
+                }
+
+                const secret = await c.env.SECRET.get();
+                const token = await signJwt(name.trim(), secret, JWT_EXPIRES_IN_SECONDS);
+
+                return c.json({
+                    token,
+                    tokenType: 'Bearer',
+                    expiresIn: JWT_EXPIRES_IN_SECONDS,
+                });
+            } catch {
+                return c.json({ error: 'Login failed' }, 500);
+            }
+        });
+
         // CRUD REST endpoints made available to all of our tables
-        app.all('/rest/*', authMiddleware, handleRest);
+        app.all('/api/rest/*', authMiddleware, handleRest);
 
         // WX interface handle
-        app.post('/wx/login', handleWx);
+        // app.post('/wx/login', handleWx);
 
         // Execute a raw SQL statement with parameters with this route
-        app.post('/query', authMiddleware, async (c) => {
+        app.post('/api/query', authMiddleware, async (c) => {
             try {
                 const body = await c.req.json();
                 const { query, params } = body;
