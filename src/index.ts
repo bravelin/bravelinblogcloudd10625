@@ -57,7 +57,6 @@ export default {
                 if (!payload) {
                     return c.json({ error: 'Unauthorized' }, 401);
                 }
-
                 return next();
             } catch {
                 return c.json({ error: 'Unauthorized' }, 401);
@@ -65,7 +64,7 @@ export default {
         };
 
         // Exchange a user name and password for a JWT valid for one hour.
-        app.post('/api/login', async (c) => {
+        app.post('/login', async (c) => {
             let body: unknown;
             try {
                 body = await c.req.json();
@@ -96,7 +95,7 @@ export default {
                     return c.json({ error: 'Invalid name or password' }, 401);
                 }
 
-                if (md5Hex(password).toLowerCase() !== user.password.trim().toLowerCase()) {
+                if (password.toLowerCase() !== user.password.trim().toLowerCase()) {
                     return c.json({ error: 'Invalid name or password' }, 401);
                 }
 
@@ -114,13 +113,13 @@ export default {
         });
 
         // CRUD REST endpoints made available to all of our tables
-        app.all('/api/rest/*', authMiddleware, handleRest);
+        app.all('/rest/*', authMiddleware, handleRest);
 
         // WX interface handle
         // app.post('/wx/login', handleWx);
 
         // Execute a raw SQL statement with parameters with this route
-        app.post('/api/query', authMiddleware, async (c) => {
+        app.post('/query', authMiddleware, async (c) => {
             try {
                 const body = await c.req.json();
                 const { query, params } = body;
@@ -139,7 +138,6 @@ export default {
                 return c.json({ error: error.message }, 500);
             }
         });
-
         return app.fetch(request, env, ctx);
     }
 } satisfies ExportedHandler<Env>;
