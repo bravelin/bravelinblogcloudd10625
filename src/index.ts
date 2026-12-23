@@ -85,11 +85,7 @@ export default {
             }
 
             try {
-                const user = await c.env.DB.prepare(
-                    'SELECT `password` FROM `user` WHERE `name` = ? LIMIT 1',
-                )
-                    .bind(name.trim())
-                    .first<{ password?: string }>();
+                const user = await c.env.DB.prepare('SELECT `password` FROM `user` WHERE `name` = ? LIMIT 1').bind(name.trim()).first<{ password?: string }>();
 
                 if (!user || typeof user.password !== 'string') {
                     return c.json({ error: 'Invalid name or password' }, 401);
@@ -105,13 +101,11 @@ export default {
                 return c.json({
                     token,
                     tokenType: 'Bearer',
-                    user: {
-                        id: user.id,
-                        name: user.name,
-                        avatar: user.avatar,
-                        desc: user.desc
-                    },
                     expiresIn: JWT_EXPIRES_IN_SECONDS,
+                    id: user.id,
+                    name: user.name,
+                    avatar: user.avatar,
+                    desc: user.desc,
                 });
             } catch {
                 return c.json({ error: 'Login failed' }, 500);
