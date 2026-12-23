@@ -47,7 +47,11 @@ The login request body is `{"name": "<user name>", "password": "<plain password>
 {
     "token": "<JWT>",
     "tokenType": "Bearer",
-    "expiresIn": 3600
+    "expiresIn": 3600,
+    "id": 1,
+    "name": "admin",
+    "avatar": "<avatar-url>",
+    "desc": "<user-description>"
 }
 ```
 

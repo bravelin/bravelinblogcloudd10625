@@ -85,7 +85,17 @@ export default {
             }
 
             try {
-                const user = await c.env.DB.prepare('SELECT `password` FROM `user` WHERE `name` = ? LIMIT 1').bind(name.trim()).first<{ password?: string, id?: string, name?: string, avatar?: string, desc?: string }>();
+                const user = await c.env.DB.prepare(
+                    'SELECT `id`, `name`, `password`, `avatar`, `desc` FROM `user` WHERE `name` = ? LIMIT 1',
+                )
+                    .bind(name.trim())
+                    .first<{
+                        id?: string | number;
+                        name?: string;
+                        password?: string;
+                        avatar?: string | null;
+                        desc?: string | null;
+                    }>();
 
                 if (!user || typeof user.password !== 'string') {
                     return c.json({ error: 'Invalid name or password' }, 401);
@@ -105,7 +115,7 @@ export default {
                     id: user.id,
                     name: user.name,
                     avatar: user.avatar,
-                    desc: user.desc,
+                    desc: user.desc
                 });
             } catch {
                 return c.json({ error: 'Login failed' }, 500);
