@@ -105,6 +105,12 @@ export default {
                 return c.json({
                     token,
                     tokenType: 'Bearer',
+                    user: {
+                        id: user.id,
+                        name: user.name,
+                        avatar: user.avatar,
+                        desc: user.desc
+                    },
                     expiresIn: JWT_EXPIRES_IN_SECONDS,
                 });
             } catch {
